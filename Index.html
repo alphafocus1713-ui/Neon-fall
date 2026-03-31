@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Neon Runner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: black;
+      font-family: Arial, sans-serif;
+    }
+
+    #player {
+      width: 40px;
+      height: 40px;
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: cyan;
+      box-shadow: 0 0 20px cyan;
+      border-radius: 5px;
+    }
+
+    .enemy {
+      width: 40px;
+      height: 40px;
+      position: absolute;
+      top: 0;
+      border-radius: 5px;
+    }
+
+    #score, #coins, #highScore, #worldScore {
+      position: fixed;
+      left: 10px;
+      color: white;
+      font-size: 20px;
+      margin: 0;
+    }
+
+    #score { top: 10px; color: white; }
+    #coins { top: 35px; color: gold; }
+    #highScore { top: 60px; color: lime; }
+    #worldScore { top: 85px; color: cyan; }
+
+    #startBtn, #restartBtn {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 15px 30px;
+      font-size: 18px;
+      background: cyan;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="score">Score: 0</div>
+<div id="coins">Coins: 0</div>
+<div id="highScore">Best: 0</div>
+<div id="worldScore">🌍 Record: 787</div>
+
+<button id="startBtn" onclick="startGame()">Start</button>
+<button id="restartBtn" onclick="startGame()" style="display:none;">Play Again</button>
+
+<div id="player"></div>
+
+<script>
+let player = document.getElementById("player");
+
+// Game variables
+let score = 0;
+let speed = 4;
+let coins = localStorage.getItem("coins") ? parseInt(localStorage.getItem("coins")) : 0;
+let highScore = localStorage.getItem("highScore") ? parseInt(localStorage.getItem("highScore")) : 0;
+let worldRecord = 787;
+let gameRunning = false;
+let isGameOver = false;
+let maxEnemies = 8; // Maximum enemies on screen
+
+// Display saved data
+document.getElementById("coins").innerText = "Coins: " + coins;
+document.getElementById("highScore").innerText = "Best: " + highScore;
+document.getElementById("worldScore").innerText = "🌍 Record: " + worldRecord;
+
+// Player movement
+document.addEventListener("mousemove", e => {
+  player.style.left = e.clientX - 20 + "px";
+});
+
+document.addEventListener("touchmove", e => {
+  player.style.left = e.touches[0].clientX - 20 + "px";
+});
+
+// Start game
+function startGame() {
+  document.getElementById("startBtn").style.display = "none";
+  document.getElementById("restartBtn").style.display = "none";
+
+  score = 0;
+  speed = 4;
+  isGameOver = false;
+  gameRunning = true;
+
+  document.getElementById("score").innerText = "Score: " + score;
+
+  spawnEnemyControlled();
+}
+
+// Spawn enemies with control
+function spawnEnemyControlled() {
+  if (!gameRunning) return;
+
+  let enemies = document.querySelectorAll(".enemy");
+  if (enemies.length < maxEnemies) {
+    spawnEnemy();
+  }
+
+  // Check again after a small interval
+  setTimeout(spawnEnemyControlled, 400); // spawn control interval
+}
+
+function spawnEnemy() {
+  let enemy = document.createElement("div");
+  enemy.classList.add("enemy");
+
+  let colors = ["red", "yellow", "orange", "magenta", "lime"];
+  enemy.style.background = colors[Math.floor(Math.random() * colors.length)];
+
+  enemy.style.left = Math.random() * (window.innerWidth - 40) + "px";
+  document.body.appendChild(enemy);
+
+  let fall = setInterval(() => {
+    if (!gameRunning) {
+      clearInterval(fall);
+      enemy.remove();
+      return;
+    }
+
+    enemy.style.top = enemy.offsetTop + speed + "px";
+
+    // Collision detection
+    let playerRect = player.getBoundingClientRect();
+    let enemyRect = enemy.getBoundingClientRect();
+
+    if (!isGameOver &&
+        playerRect.left < enemyRect.right &&
+        playerRect.right > enemyRect.left &&
+        playerRect.top < enemyRect.bottom &&
+        playerRect.bottom > enemyRect.top
+    ) {
+      endGame();
+      clearInterval(fall);
+      return;
+    }
+
+    // Remove enemy when offscreen
+    if (enemy.offsetTop > window.innerHeight) {
+      enemy.remove();
+      score++;
+      coins++;
+      localStorage.setItem("coins", coins);
+      document.getElementById("score").innerText = "Score: " + score;
+      document.getElementById("coins").innerText = "Coins: " + coins;
+
+      // Speed increases every 10 score
+      if (score % 10 === 0) speed += 0.7;
+    }
+  }, 30);
+}
+
+// End game
+function endGame() {
+  if (isGameOver) return;
+
+  isGameOver = true;
+  gameRunning = false;
+
+  // Remove all enemies
+  document.querySelectorAll(".enemy").forEach(e => e.remove());
+
+  // Update high score
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem("highScore", highScore);
+    alert("🔥 New Best: " + score + " | 🌍 Record: " + worldRecord);
+  } else {
+    alert("Score: " + score + " | Best: " + highScore + " | 🌍 Record: " + worldRecord);
+  }
+
+  resetGame();
+}
+
+// Reset game (instant restart)
+function resetGame() {
+  score = 0;
+  speed = 4;
+  isGameOver = false;
+  gameRunning = false;
+
+  document.getElementById("score").innerText = "Score: 0";
+
+  // Remove enemies
+  document.querySelectorAll(".enemy").forEach(e => e.remove());
+
+  // Show restart button
+  document.getElementById("restartBtn").style.display = "block";
+}
+</script>
+
+</body>
+</html>
